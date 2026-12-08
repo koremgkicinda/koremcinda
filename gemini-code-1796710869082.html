@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aplikasi Catatan Publik - Koremgkicinda</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center p-4 sm:p-8 font-sans">
+
+  <!-- Skip link untuk pengguna navigasi keyboard -->
+  <a href="#konten-utama" class="sr-only focus:not-sr-only focus:bg-emerald-400 focus:text-slate-950 focus:px-4 focus:py-2 focus:rounded-md focus:mb-4 font-semibold">
+    Langsung ke konten utama
+  </a>
+
+  <header class="max-w-2xl w-full mb-8 text-center">
+    <h1 class="text-2xl sm:text-3xl font-bold text-emerald-400">Aplikasi Catatan Online</h1>
+    <p class="text-slate-300 mt-1 text-sm sm:text-base">Terhubung langsung dengan database Supabase</p>
+  </header>
+
+  <main id="konten-utama" class="max-w-2xl w-full space-y-8">
+    
+    <!-- Wilayah Pengumuman Status (Screen Reader Friendly) -->
+    <div id="status-koneksi" role="status" aria-live="polite" 
+      class="p-4 rounded-lg bg-slate-900 border border-slate-700 text-sm text-slate-200">
+      Menghubungkan ke server database...
+    </div>
+
+    <!-- Bagian Formulir Input -->
+    <section aria-labelledby="heading-form" class="bg-slate-900 p-6 rounded-xl border border-slate-800 shadow-md">
+      <h2 id="heading-form" class="text-lg font-semibold text-white mb-4">Tambah Catatan Baru</h2>
+      
+      <form id="form-catatan" class="space-y-4">
+        <div>
+          <label for="input-judul" class="block text-sm font-medium text-slate-200 mb-1">
+            Judul Catatan <span class="text-rose-400" aria-hidden="true">*</span>
+          </label>
+          <input type="text" id="input-judul" name="judul" required aria-required="true"
+            placeholder="Contoh: Jadwal Rapat Proyek"
+            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent">
+        </div>
+
+        <div>
+          <label for="input-isi" class="block text-sm font-medium text-slate-200 mb-1">
+            Isi Catatan <span class="text-rose-400" aria-hidden="true">*</span>
+          </label>
+          <textarea id="input-isi" name="isi" rows="3" required aria-required="true"
+            placeholder="Tuliskan detail catatan di sini..."
+            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent"></textarea>
+        </div>
+
+        <button type="submit" id="btn-simpan"
+          class="w-full sm:w-auto px-6 py-2.5 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold rounded-lg transition focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 focus:ring-emerald-400">
+          Simpan Catatan
+        </button>
+      </form>
+    </section>
+
+    <!-- Bagian Daftar Data -->
+    <section aria-labelledby="heading-daftar" class="bg-slate-900 p-6 rounded-xl border border-slate-800 shadow-md">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="heading-daftar" class="text-lg font-semibold text-white">Daftar Catatan Tersimpan</h2>
+        <button type="button" onclick="muatCatatan()" aria-label="Muat ulang daftar catatan"
+          class="text-sm text-emerald-400 hover:text-emerald-300 underline focus:outline-none focus:ring-2 focus:ring-emerald-400 rounded px-2 py-1">
+          Muat Ulang
+        </button>
+      </div>
+
+      <ul id="daftar-catatan" class="space-y-3" aria-live="polite">
+        <li class="text-slate-400 text-sm">Memuat data...</li>
+      </ul>
+    </section>
+
+  </main>
+
+  <footer class="max-w-2xl w-full mt-12 pt-6 border-t border-slate-800 text-center text-xs text-slate-400">
+    Dibangun dengan HTML Semantik, Supabase, dan GitHub Pages.
+  </footer>
+
+  <script>
+    // Konfigurasi Koneksi Supabase
+    const SUPABASE_URL = 'https://cyokqfhqmlgrezufpkbl.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_QjqIZcNoscSuNKw4eUKrkg_G1FhYebk';
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const statusEl = document.getElementById('status-koneksi');
+    const daftarEl = document.getElementById('daftar-catatan');
+    const formEl = document.getElementById('form-catatan');
+    const btnSimpan = document.getElementById('btn-simpan');
+
+    // Fungsi Membaca Data (SELECT)
+    async function muatCatatan() {
+      const { data, error } = await supabaseClient
+        .from('catatan')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        statusEl.className = 'p-4 rounded-lg bg-rose-950/60 border border-rose-700 text-sm text-rose-200';
+        statusEl.textContent = 'Gagal terhubung ke tabel catatan: ' + error.message;
+        return;
+      }
+
+      statusEl.className = 'p-4 rounded-lg bg-emerald-950/50 border border-emerald-700 text-sm text-emerald-200';
+      statusEl.textContent = 'Terhubung ke database. Menampilkan ' + data.length + ' catatan.';
+
+      if (data.length === 0) {
+        daftarEl.innerHTML = '<li class="text-slate-400 text-sm italic">Belum ada catatan yang tersimpan.</li>';
+        return;
+      }
+
+      daftarEl.innerHTML = data.map(item => `
+        <li class="p-4 bg-slate-950 border border-slate-800 rounded-lg">
+          <article>
+            <div class="flex justify-between items-start gap-2 mb-1">
+              <h3 class="font-semibold text-emerald-300 text-base">${escapeHTML(item.judul)}</h3>
+              <button type="button" onclick="hapusCatatan(${item.id})" 
+                aria-label="Hapus catatan ${escapeHTML(item.judul)}"
+                class="text-xs text-rose-400 hover:text-rose-300 underline focus:outline-none focus:ring-2 focus:ring-rose-400 rounded px-1.5 py-0.5">
+                Hapus
+              </button>
+            </div>
+            <p class="text-slate-200 text-sm whitespace-pre-line">${escapeHTML(item.isi)}</p>
+            <time class="block text-xs text-slate-400 mt-2">
+              ${new Date(item.created_at).toLocaleString('id-ID')}
+            </time>
+          </article>
+        </li>
+      `).join('');
+    }
+
+    // Fungsi Menyimpan Data (INSERT)
+    formEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btnSimpan.disabled = true;
+      btnSimpan.textContent = 'Menyimpan...';
+
+      const judul = document.getElementById('input-judul').value.trim();
+      const isi = document.getElementById('input-isi').value.trim();
+
+      const { error } = await supabaseClient
+        .from('catatan')
+        .insert([{ judul, isi }]);
+
+      btnSimpan.disabled = false;
+      btnSimpan.textContent = 'Simpan Catatan';
+
+      if (error) {
+        alert('Gagal menyimpan catatan: ' + error.message);
+      } else {
+        formEl.reset();
+        muatCatatan();
+      }
+    });
+
+    // Fungsi Menghapus Data (DELETE)
+    async function hapusCatatan(id) {
+      if (!confirm('Yakin ingin menghapus catatan ini?')) return;
+
+      const { error } = await supabaseClient
+        .from('catatan')
+        .delete()
+        .eq('id', id);
+
+      if (error) {
+        alert('Gagal menghapus: ' + error.message);
+      } else {
+        muatCatatan();
+      }
+    }
+
+    // Mencegah XSS saat menampilkan teks dari database
+    function escapeHTML(str) {
+      return str.replace(/[&<>'"]/g, tag => ({
+        '&': '&', '<': '<', '>': '>', "'": ''', '"': '"'
+      }[tag]));
+    }
+
+    muatCatatan();
+  </script>
+</body>
+</html>
